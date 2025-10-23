@@ -1,0 +1,70 @@
+import streamlit as st
+import pandas as pd
+
+# Archivo Excel
+EXCEL_FILE = "inventario.xlsx"
+
+# Cargar datos
+df = pd.read_excel(EXCEL_FILE)
+
+# Asegurarse que exista la columna cantidad
+if "cantidad" not in df.columns:
+    df["cantidad"] = ""
+
+st.title("Inventario de productos")
+
+# ===== BUSQUEDA POR PRODUCTO =====
+producto_buscar = st.text_input("Buscar producto")
+
+if producto_buscar:
+    resultados = df[df["producto"].str.contains(producto_buscar, case=False, na=False)]
+    if not resultados.empty:
+        st.write("Resultados encontrados:")
+        st.dataframe(resultados)
+    else:
+        st.write("No se encontró ningún producto.")
+
+# ===== BUSQUEDA POR DEPARTAMENTO =====
+departamentos = df["departamento"].dropna().unique().tolist()
+depto_seleccionado = st.selectbox("Buscar por departamento", [""] + departamentos)
+
+if depto_seleccionado:
+    df_depto = df[df["departamento"] == depto_seleccionado]
+    st.write(f"Productos en {depto_seleccionado}:")
+    st.dataframe(df_depto)
+
+# ===== ACTUALIZAR CANTIDAD =====
+st.subheader("Actualizar cantidad de un producto")
+
+producto_actualizar = st.selectbox("Selecciona producto", df["producto"].tolist())
+cantidad_nueva = st.text_input("Cantidad")
+
+if st.button("Guardar cantidad"):
+    if cantidad_nueva.isnumeric():
+        df.loc[df["producto"] == producto_actualizar, "cantidad"] = int(cantidad_nueva)
+        df.to_excel(EXCEL_FILE, index=False)
+        st.success(f"Cantidad de {producto_actualizar} actualizada a {cantidad_nueva}")
+    else:
+        st.error("Ingresa un número válido.")
+
+# ===== AGREGAR NUEVO PRODUCTO =====
+st.subheader("Agregar nuevo producto")
+
+nuevo_producto = st.text_input("Nombre del producto", key="nuevo_prod")
+nueva_presentacion = st.text_input("Presentación/unidad")
+nuevo_depto = st.text_input("Departamento")
+cantidad_inicial = st.text_input("Cantidad inicial")
+
+if st.button("Agregar producto"):
+    if nuevo_producto and nueva_presentacion and nuevo_depto:
+        nuevo_df = pd.DataFrame({
+            "producto": [nuevo_producto],
+            "presentacion": [nueva_presentacion],
+            "departamento": [nuevo_depto],
+            "cantidad": [cantidad_inicial or ""]
+        })
+        df = pd.concat([df, nuevo_df], ignore_index=True)
+        df.to_excel(EXCEL_FILE, index=False)
+        st.success(f"Producto '{nuevo_producto}' agregado correctamente.")
+    else:
+        st.error("Completa todos los campos.")
